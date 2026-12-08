@@ -1,18 +1,45 @@
 
+const fs = require("fs")
+
 const Student = require("../models/student")
 const bcrypt = require("bcryptjs")
 const Course = require("../models/course")
-
+const cloudinary = require("../helpers/cloudinary")
 const createStudent = async (req, res) => {
     try {
-        const { firstName, lastName, email, phoneNumber, password } = req.body
+        const { firstName, lastName, email, phoneNumber, password, profilePicture} = req.body
         if (!password || password.length < 6) {
             return res.status(400).json({ message: "Password must be at least 6 characters" })
         }
         const hashedPassword = await bcrypt.hash(password, 10)
-        const student = await Student.create({ firstName, lastName, email, phoneNumber, password: hashedPassword })
+const checkUser  =await  Student.findOne({email})
+console.log(checkUser)
+
+if(checkUser){
+    return res.status(400).json({
+        message: "Student with this email alrady exists"
+    })
+}
+const checkPhone  =await  Student.findOne({phoneNumber})
+if(checkPhone){
+    return res.status(400).json({
+        message: "Student with this phone number alrady exists"
+    })
+}
+
+const uploadedpicture = await cloudinary.uploader.upload(req.file.path).then((result)=>{return result} ).catch((err)=>{
+    console.log("unable to upload to cloudinary  due to: ",err)
+});
+
+console.log(uploadedpicture)
+
+        const student = await Student.create({ firstName, lastName, email, phoneNumber, password: hashedPassword,profilePicture:uploadedpicture.secure_url,profilePictureId:uploadedpicture. public_id})
+
+     
         student.password = undefined
         res.status(201).json({ message: "Student registered", data: student })
+fs.unlink(req.file.path,(err)=>{if(err){console.log(err)}})
+
     } catch (err) {
         if (err.code === 11000) return res.status(409).json({ message: "Email already exists" })
         if (err.name === "ValidationError") return res.status(400).json({ message: err.message })
